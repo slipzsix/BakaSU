@@ -32,6 +32,7 @@
 #endif
 #include "feature/dynamic_manager.h"
 #include "policy/app_profile.h"
+#include "manager/apk_sign.h"
 
 #ifdef CONFIG_KSU_TOOLKIT_SUPPORT
 #include <linux/utsname.h> // utsname() and uts_sem
@@ -69,7 +70,7 @@ static uint32_t ksuflags_override = 0;
 
 static int do_get_info(void __user *arg)
 {
-    struct ksu_get_info_cmd cmd = { .version = KERNEL_SU_VERSION, .flags = 0 };
+    struct ksu_get_info_cmd cmd = { .version = ksu_get_manager_version(), .flags = 0 };
 
 #ifdef MODULE
     cmd.flags |= KSU_GET_INFO_FLAG_LKM;
@@ -111,7 +112,7 @@ static int do_get_info(void __user *arg)
 
 static int do_get_info_legacy(void __user *arg)
 {
-    struct ksu_get_info_legacy_cmd cmd = { .version = KERNEL_SU_VERSION, .flags = 0 };
+    struct ksu_get_info_legacy_cmd cmd = { .version = ksu_get_manager_version(), .flags = 0 };
 
 #ifdef MODULE
     cmd.flags |= KSU_GET_INFO_FLAG_LKM;
@@ -986,15 +987,36 @@ out:
     return ret;
 }
 
+// 99. GET_VERSION_TAG - Version tag of the active manager
+static int do_get_version_tag(void __user *arg)
+{
+    struct ksu_get_version_tag_cmd cmd = { 0 };
+    const char *tag = ksu_get_manager_version_tag();
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 13, 0)
+    strscpy(cmd.tag, tag, sizeof(cmd.tag));
+#else
+    strlcpy(cmd.tag, tag, sizeof(cmd.tag));
+#endif
+
+    if (copy_to_user(arg, &cmd, sizeof(cmd))) {
+        pr_err("get_version_tag: copy_to_user failed\n");
+        return -EFAULT;
+    }
+
+    return 0;
+}
+
 // 100. GET_FULL_VERSION - Get full version string
 static int do_get_full_version(void __user *arg)
 {
     struct ksu_get_full_version_cmd cmd = { 0 };
+    const char *version_full = ksu_get_manager_version_full();
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 13, 0)
-    strscpy(cmd.version_full, KSU_VERSION_FULL, sizeof(cmd.version_full));
+    strscpy(cmd.version_full, version_full, sizeof(cmd.version_full));
 #else
-    strlcpy(cmd.version_full, KSU_VERSION_FULL, sizeof(cmd.version_full));
+    strlcpy(cmd.version_full, version_full, sizeof(cmd.version_full));
 #endif
 
     if (copy_to_user(arg, &cmd, sizeof(cmd))) {
@@ -1475,6 +1497,12 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .perm_check = only_root
     },
     // downstream begin
+    { 
+        .cmd = KSU_IOCTL_GET_VERSION_TAG,
+        .name = "GET_VERSION_TAG",
+        .handler = do_get_version_tag,
+        .perm_check = manager_or_root 
+    },
     { 
         .cmd = KSU_IOCTL_GET_FULL_VERSION,
         .name = "GET_FULL_VERSION",

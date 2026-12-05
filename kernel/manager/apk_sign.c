@@ -46,6 +46,90 @@ static apk_sign_key_t apk_sign_keys[] = {
 #endif
 };
 
+/*
+ * Manager fork detected from the signature of the crowned manager APK.
+ *
+ * Written while scanning /data/app and read from the supercall handlers, so it
+ * is a single word published with WRITE_ONCE/READ_ONCE. It stays
+ * KSU_MANAGER_UNKNOWN until a manager is seen, in which case every getter
+ * falls back to this repository's own version.
+ */
+static enum ksu_manager_type detected_manager = KSU_MANAGER_UNKNOWN;
+
+void ksu_set_manager_type(enum ksu_manager_type type)
+{
+    WRITE_ONCE(detected_manager, type);
+}
+
+enum ksu_manager_type ksu_get_manager_type(void)
+{
+    return READ_ONCE(detected_manager);
+}
+
+void ksu_set_manager_type_from_signature_index(u8 signature_index)
+{
+    // 255/254/253 are reserved for the dynamic/debug/toolkit managers and do
+    // not name a fork, so they are reported as a plain downstream manager.
+    if ((size_t)signature_index < ARRAY_SIZE(apk_sign_keys))
+        ksu_set_manager_type(apk_sign_keys[signature_index].type);
+    else
+        ksu_set_manager_type(KSU_MANAGER_OTHER);
+}
+
+u32 ksu_get_manager_version(void)
+{
+    switch (READ_ONCE(detected_manager)) {
+    case KSU_MANAGER_BKSU:
+        return KSU_BKSU_VERSION;
+    case KSU_MANAGER_KSUN:
+        return KSU_KSUN_VERSION;
+    case KSU_MANAGER_FINASU:
+        return KSU_FINASU_VERSION;
+    case KSU_MANAGER_OFFICIAL:
+        return KSU_OFFICIAL_VERSION;
+    case KSU_MANAGER_OTHER:
+    case KSU_MANAGER_UNKNOWN:
+    default:
+        return KERNEL_SU_VERSION;
+    }
+}
+
+const char *ksu_get_manager_version_tag(void)
+{
+    switch (READ_ONCE(detected_manager)) {
+    case KSU_MANAGER_BKSU:
+        return KSU_BKSU_TAG;
+    case KSU_MANAGER_KSUN:
+        return KSU_KSUN_TAG;
+    case KSU_MANAGER_FINASU:
+        return KSU_FINASU_TAG;
+    case KSU_MANAGER_OFFICIAL:
+        return KSU_OFFICIAL_TAG;
+    case KSU_MANAGER_OTHER:
+    case KSU_MANAGER_UNKNOWN:
+    default:
+        return KERNEL_SU_VERSION_TAG;
+    }
+}
+
+const char *ksu_get_manager_version_full(void)
+{
+    switch (READ_ONCE(detected_manager)) {
+    case KSU_MANAGER_BKSU:
+        return KSU_BKSU_VERSION_FULL;
+    case KSU_MANAGER_KSUN:
+        return KSU_KSUN_VERSION_FULL;
+    case KSU_MANAGER_FINASU:
+        return KSU_FINASU_VERSION_FULL;
+    case KSU_MANAGER_OFFICIAL:
+        return KSU_OFFICIAL_VERSION_FULL;
+    case KSU_MANAGER_OTHER:
+    case KSU_MANAGER_UNKNOWN:
+    default:
+        return KSU_VERSION_FULL;
+    }
+}
+
 static struct sdesc *init_sdesc(struct crypto_shash *alg)
 {
     struct sdesc *sdesc;
@@ -357,6 +441,9 @@ clean:
         if (signature_index) {
             *signature_index = matched_index;
         }
+
+        // The manager fork is only known once the whole APK checked out.
+        ksu_set_manager_type_from_signature_index(matched_index);
 
         return true;
     }

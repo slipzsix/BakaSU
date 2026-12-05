@@ -47,6 +47,9 @@ static void crown_manager(const char *apk, struct list_head *uid_data, u8 signat
         if (strncmp(np->package, pkg, KSU_MAX_PACKAGE_NAME) == 0) {
             pr_info("Crowning manager: %s uid=%d, signature_index=%d\n", pkg, np->uid, signature_index);
 
+            // The crowned manager is the active one, so its fork decides the
+            // version reported to userspace from now on.
+            ksu_set_manager_type_from_signature_index(signature_index);
             ksu_register_manager(np->uid, signature_index);
             break;
         }

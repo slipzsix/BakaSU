@@ -76,10 +76,14 @@ include $(KSU_SRC)/tools/ddk_compatible.mk
 endif
 
 $(shell cd $(KSU_SRC); [ -f ../.git/shallow ] && $(GIT_BIN) fetch --unshallow)
-KSU_LOCAL_VERSION := $(shell cd $(KSU_SRC); $(GIT_BIN) rev-list --count HEAD)
-KSU_VERSION := $(shell expr 30000 + $(KSU_LOCAL_VERSION) + 700)
 
-KSU_TAG_NAME    := $(shell cd $(KSU_SRC); $(GIT_BIN) describe --abbrev=0 --tags 2>/dev/null || echo "v4.1.0")
+# Version codes are pinned instead of being derived from the commit count, so
+# every manager always sees exactly the code its own app expects and this
+# repository reports the same numbers as the driver shipped in sweet-ryzens.
+# BakaSU v4.2.0 is the reference; every other manager is an offset from it.
+KSU_VERSION     := 35306
+KSU_TAG_NAME    := v4.2.0
+
 KSU_COMMIT_SHA  := $(shell cd $(KSU_SRC); $(GIT_BIN) rev-parse --short=8 HEAD 2>/dev/null || echo "unknown")
 ifneq ($(shell cd $(KSU_SRC); $(GIT_BIN) diff-index --quiet HEAD; echo $$?),0)
 KSU_COMMIT_SHA  := $(KSU_COMMIT_SHA)-dirty
@@ -97,8 +101,62 @@ KSU_VERSION_FULL := $(subst %KSU_VERSION%,$(KSU_VERSION),$(KSU_VERSION_FULL))
 $(info -- $(REPO_NAME) version code: $(KSU_VERSION))
 $(info -- $(REPO_NAME) version name: $(KSU_VERSION_FULL))
 
+# Per-manager version reporting.
+#
+# BakaSU is the reference version code above; the other forks sit a fixed
+# offset away from it, so changing KSU_VERSION alone keeps every supported
+# manager in sync. The manager that signed the installed APK decides which of
+# these is reported through GET_INFO / GET_VERSION_TAG / GET_FULL_VERSION.
+KSU_VERSION_TAG := $(KSU_TAG_NAME)
+
+# BakaSU is this repository, so it reports the reference version unchanged.
+KSU_BKSU_OFFSET := 0
+KSU_BKSU_TAG := $(KSU_VERSION_TAG)
+
+# tiann/KernelSU v3.3.1
+KSU_OFFICIAL_OFFSET := -2556
+KSU_OFFICIAL_TAG := v3.3.1
+
+# rifsxd/KernelSU-Next v3.4.2
+KSU_KSUN_OFFSET := -1546
+KSU_KSUN_TAG := v3.4.2
+
+# LyraVoid/FinaSU v1.8.3
+KSU_FINASU_OFFSET := -2061
+KSU_FINASU_TAG := v1.8.3
+
+KSU_BKSU_VERSION := $(shell expr $(KSU_VERSION) + $(KSU_BKSU_OFFSET))
+KSU_BKSU_VERSION_FULL := $(KSU_VERSION_FULL)
+
+KSU_OFFICIAL_VERSION := $(shell expr $(KSU_VERSION) + $(KSU_OFFICIAL_OFFSET))
+KSU_OFFICIAL_VERSION_FULL := $(KSU_OFFICIAL_TAG)-$(KSU_OFFICIAL_VERSION)
+
+KSU_KSUN_VERSION := $(shell expr $(KSU_VERSION) + $(KSU_KSUN_OFFSET))
+KSU_KSUN_VERSION_FULL := $(KSU_KSUN_TAG)-$(KSU_KSUN_VERSION)
+
+KSU_FINASU_VERSION := $(shell expr $(KSU_VERSION) + $(KSU_FINASU_OFFSET))
+KSU_FINASU_VERSION_FULL := $(KSU_FINASU_TAG)-$(KSU_FINASU_VERSION)
+
+$(info -- $(REPO_NAME) tag: $(KSU_VERSION_TAG))
+$(info -- KernelSU version code: $(KSU_OFFICIAL_VERSION))
+$(info -- KernelSU-Next version code: $(KSU_KSUN_VERSION))
+$(info -- FinaSU version code: $(KSU_FINASU_VERSION))
+
 ccflags-y += -DKSU_VERSION=$(KSU_VERSION)
 ccflags-y += -DKSU_VERSION_FULL=\"$(KSU_VERSION_FULL)\"
+ccflags-y += -DKSU_VERSION_TAG=\"$(KSU_VERSION_TAG)\"
+ccflags-y += -DKSU_BKSU_VERSION=$(KSU_BKSU_VERSION)
+ccflags-y += -DKSU_BKSU_TAG=\"$(KSU_BKSU_TAG)\"
+ccflags-y += -DKSU_BKSU_VERSION_FULL=\"$(KSU_BKSU_VERSION_FULL)\"
+ccflags-y += -DKSU_OFFICIAL_VERSION=$(KSU_OFFICIAL_VERSION)
+ccflags-y += -DKSU_OFFICIAL_TAG=\"$(KSU_OFFICIAL_TAG)\"
+ccflags-y += -DKSU_OFFICIAL_VERSION_FULL=\"$(KSU_OFFICIAL_VERSION_FULL)\"
+ccflags-y += -DKSU_KSUN_VERSION=$(KSU_KSUN_VERSION)
+ccflags-y += -DKSU_KSUN_TAG=\"$(KSU_KSUN_TAG)\"
+ccflags-y += -DKSU_KSUN_VERSION_FULL=\"$(KSU_KSUN_VERSION_FULL)\"
+ccflags-y += -DKSU_FINASU_VERSION=$(KSU_FINASU_VERSION)
+ccflags-y += -DKSU_FINASU_TAG=\"$(KSU_FINASU_TAG)\"
+ccflags-y += -DKSU_FINASU_VERSION_FULL=\"$(KSU_FINASU_VERSION_FULL)\"
 
 ifdef CONFIG_KSU_MULTI_MANAGER_SUPPORT
 $(info -- Supported Managers: KernelSU Official, KOWSU, BakaSU )
