@@ -15,6 +15,17 @@ config KSU_DEBUG
 	  help
 		Enable KernelSU debug mode.
 
+config KSU_NOPRINTK
+	  bool "Disable KernelSU printk usage"
+	  depends on KSU
+	  default n
+	  help
+		Silence every KernelSU logging helper. The kernel-side logging
+		macros are redefined to no-ops, so the driver stops writing to
+		dmesg at all. Useful to keep the kernel log clean and to make
+		the driver quieter for detection purposes.
+		Ignored when KSU_DEBUG is enabled.
+
 config KSU_TOOLKIT_SUPPORT
       bool "KernelSU toolkit support"
       depends on KSU

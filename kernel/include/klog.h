@@ -18,4 +18,35 @@
 #define pr_fmt(fmt) "KernelSU: " fmt
 #endif
 
+/*
+ * Silence every KernelSU log helper.
+ *
+ * The kernel headers already pulled in the real pr_* / printk definitions
+ * above, so they have to be undefined before being replaced, otherwise the
+ * macros below would be redefinitions of identical text and the driver would
+ * keep printing. KSU_DEBUG always wins: debugging needs its logs.
+ */
+#if defined(CONFIG_KSU_NOPRINTK) && !defined(CONFIG_KSU_DEBUG)
+#undef pr_emerg
+#define pr_emerg(fmt, ...) do { } while (0)
+#undef pr_alert
+#define pr_alert(fmt, ...) do { } while (0)
+#undef pr_crit
+#define pr_crit(fmt, ...) do { } while (0)
+#undef pr_err
+#define pr_err(fmt, ...) do { } while (0)
+#undef pr_warn
+#define pr_warn(fmt, ...) do { } while (0)
+#undef pr_notice
+#define pr_notice(fmt, ...) do { } while (0)
+#undef pr_info
+#define pr_info(fmt, ...) do { } while (0)
+#undef pr_debug
+#define pr_debug(fmt, ...) do { } while (0)
+#undef pr_devel
+#define pr_devel(fmt, ...) do { } while (0)
+#undef printk
+#define printk(fmt, ...) do { } while (0)
+#endif // CONFIG_KSU_NOPRINTK && !CONFIG_KSU_DEBUG
+
 #endif
