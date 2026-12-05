@@ -159,8 +159,20 @@ ccflags-y += -DKSU_FINASU_TAG=\"$(KSU_FINASU_TAG)\"
 ccflags-y += -DKSU_FINASU_VERSION_FULL=\"$(KSU_FINASU_VERSION_FULL)\"
 
 ifdef CONFIG_KSU_MULTI_MANAGER_SUPPORT
-$(info -- Supported Managers: KernelSU Official, KOWSU, BakaSU )
+$(info -- Supported Managers: KernelSU Official, BakaSU, KernelSU-Next, FinaSU, KSUN spoof )
 endif
+
+ifeq ($(CONFIG_KSU_TRACEPOINT_HOOK),y)
+KSU_HOOK_TYPE := Tracepoint
+else ifeq ($(CONFIG_KSU_MANUAL_HOOK),y)
+KSU_HOOK_TYPE := Manual
+else ifeq ($(CONFIG_KSU_SUSFS),y)
+KSU_HOOK_TYPE := Inline
+else
+KSU_HOOK_TYPE := Manual
+endif
+
+$(info -- $(REPO_NAME) hook type: $(KSU_HOOK_TYPE))
 
 KERNEL_VERSION := $(VERSION).$(PATCHLEVEL)
 KERNEL_TYPE := Non-GKI

@@ -40,6 +40,11 @@ DEFINE_KSU_UAPI_CONST(__u32, KSU_GET_INFO_FLAG_LATE_LOAD, (1U << 2))
 DEFINE_KSU_UAPI_CONST(__u32, KSU_GET_INFO_FLAG_PR_BUILD, (1U << 3))
 DEFINE_KSU_UAPI_CONST(__u32, KSU_GET_INFO_FLAG_BUNDLED, (1U << 4))
 DEFINE_KSU_UAPI_CONST(__u32, KSU_GET_INFO_FLAG_PREINIT, (1U << 5))
+// Downstream: which hook mechanism the driver was built with, plus a "the hook
+// is already installed" bit so managers can show the active hook.
+DEFINE_KSU_UAPI_CONST(__u32, KSU_GET_INFO_FLAG_HOOK_TRACEPOINT, (1U << 6))
+DEFINE_KSU_UAPI_CONST(__u32, KSU_GET_INFO_FLAG_HOOK_SUSFS_INLINE, (1U << 7))
+DEFINE_KSU_UAPI_CONST(__u32, KSU_GET_INFO_FLAG_HOOK_READY, (1U << 8))
 
 struct ksu_get_info_cmd {
     __u32 version; /* Output: KERNEL_SU_VERSION */
@@ -199,6 +204,10 @@ struct ksu_get_version_tag_cmd {
     char tag[32]; // Output: version tag of the active manager
 };
 
+struct ksu_get_hook_mode_cmd {
+    char mode[16]; // Output: short hook name (Tracepoint/Manual/Inline)
+};
+
 struct ksu_hook_type_cmd {
     char hook_type[32]; // Output: hook type string
 };
@@ -265,6 +274,7 @@ DEFINE_KSU_UAPI_CONST(__u32, KSU_IOCTL_DISABLE_ESCAPE_TO_ROOT, _IO('K', 21))
 DEFINE_KSU_UAPI_CONST(__u32, KSU_IOCTL_LOOKUP_SYMBOLS, _IOW('K', 22, struct ksu_lookup_symbols_cmd))
 
 // Downstream add IOCTL command definitions
+DEFINE_KSU_UAPI_CONST(__u32, KSU_IOCTL_GET_HOOK_MODE, _IOC(_IOC_READ, 'K', 98, 0))
 DEFINE_KSU_UAPI_CONST(__u32, KSU_IOCTL_GET_VERSION_TAG, _IOC(_IOC_READ, 'K', 99, 0))
 DEFINE_KSU_UAPI_CONST(__u32, KSU_IOCTL_GET_FULL_VERSION, _IOC(_IOC_READ, 'K', 100, 0))
 DEFINE_KSU_UAPI_CONST(__u32, KSU_IOCTL_HOOK_TYPE, _IOC(_IOC_READ, 'K', 101, 0))

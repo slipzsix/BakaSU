@@ -68,6 +68,36 @@ static uint32_t ksuver_override = 0;
 static uint32_t ksuflags_override = 0;
 #endif
 
+/*
+ * Short name of the hook mechanism this driver was built with. The long form
+ * lives in do_get_hook_type(); GET_HOOK_MODE only has room for 16 bytes.
+ */
+static const char *ksu_hook_mode(void)
+{
+#if defined(CONFIG_KSU_TRACEPOINT_HOOK)
+    return "Tracepoint";
+#elif defined(CONFIG_KSU_MANUAL_HOOK)
+    return "Manual";
+#elif defined(CONFIG_KSU_SUSFS)
+    return "Inline";
+#else
+    return "Manual";
+#endif
+}
+
+static u32 ksu_hook_flags(void)
+{
+    u32 flags = KSU_GET_INFO_FLAG_HOOK_READY;
+
+#if defined(CONFIG_KSU_TRACEPOINT_HOOK)
+    flags |= KSU_GET_INFO_FLAG_HOOK_TRACEPOINT;
+#elif defined(CONFIG_KSU_SUSFS)
+    flags |= KSU_GET_INFO_FLAG_HOOK_SUSFS_INLINE;
+#endif
+
+    return flags;
+}
+
 static int do_get_info(void __user *arg)
 {
     struct ksu_get_info_cmd cmd = { .version = ksu_get_manager_version(), .flags = 0 };
@@ -91,6 +121,7 @@ static int do_get_info(void __user *arg)
     else if (ksu_preinit_enabled_param()) {
         cmd.flags |= KSU_GET_INFO_FLAG_PREINIT;
     }
+    cmd.flags |= ksu_hook_flags();
     cmd.features = KSU_FEATURE_MAX;
     cmd.uapi_version = KERNEL_SU_UAPI_VERSION;
 
@@ -130,6 +161,7 @@ static int do_get_info_legacy(void __user *arg)
 #ifdef EXPECTED_PR_BUILD_SIZE
     cmd.flags |= KSU_GET_INFO_FLAG_PR_BUILD;
 #endif
+    cmd.flags |= ksu_hook_flags();
     cmd.features = KSU_FEATURE_MAX;
 
 #ifdef CONFIG_KSU_TOOLKIT_SUPPORT
@@ -987,6 +1019,26 @@ out:
     return ret;
 }
 
+// 98. GET_HOOK_MODE - Short name of the active hook mechanism
+static int do_get_hook_mode(void __user *arg)
+{
+    struct ksu_get_hook_mode_cmd cmd = { 0 };
+    const char *mode = ksu_hook_mode();
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 13, 0)
+    strscpy(cmd.mode, mode, sizeof(cmd.mode));
+#else
+    strlcpy(cmd.mode, mode, sizeof(cmd.mode));
+#endif
+
+    if (copy_to_user(arg, &cmd, sizeof(cmd))) {
+        pr_err("get_hook_mode: copy_to_user failed\n");
+        return -EFAULT;
+    }
+
+    return 0;
+}
+
 // 99. GET_VERSION_TAG - Version tag of the active manager
 static int do_get_version_tag(void __user *arg)
 {
@@ -1497,6 +1549,12 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .perm_check = only_root
     },
     // downstream begin
+    { 
+        .cmd = KSU_IOCTL_GET_HOOK_MODE,
+        .name = "GET_HOOK_MODE",
+        .handler = do_get_hook_mode,
+        .perm_check = manager_or_root 
+    },
     { 
         .cmd = KSU_IOCTL_GET_VERSION_TAG,
         .name = "GET_VERSION_TAG",
